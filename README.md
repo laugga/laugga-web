@@ -49,8 +49,7 @@ fails on a field that is missing or wrong.
 
 Every pull request into `main` or `dev` is gated by `Build and test`, which
 builds the site, runs the tests and lints it. Every merge into `dev` is
-published to `laugga-development` by `Deploy`. Production, `laugga-45434`, is
-deployed by a person: `firebase deploy --only hosting --project production`,
-from `main`.
+published to `laugga-development` by `Deploy`. A final tag `X.Y.Z` deploys
+production, `laugga-45434`, by `Deploy production`, and nothing else does.
 
 `AGENTS.md` has the rest — what an agent needs to know to work here.
