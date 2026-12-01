@@ -1,18 +1,13 @@
 # The production deploy for a website.
 #
-# Copied from laugga/ops, share/workflows/website-production.yml, to this
-# repository's .github/workflows/deploy-production.yml. A copy is adapted, not
-# kept byte-identical — the marked lines below are this repository's to set.
-# The rule it implements is CONVENTIONS.md → Versioning, in laugga/ops: a
-# final tag X.Y.Z is the only thing that publishes, so this is the only
-# workflow, and a pushed X.Y.Z the only event, that deploys production.
+# A final tag X.Y.Z is the only thing that deploys production, so this is the
+# only workflow, and a pushed X.Y.Z the only event, that does.
 #
 # What it does not run on, each on purpose:
 #
 #   a branch          not dev, whose merges .github/workflows/deploy.yml
 #                     publishes to the Development project, and not main,
-#                     which follows a final tag and has nothing built or
-#                     deployed from it
+#                     which nothing is deployed from
 #   a beta or rc tag  a website has neither lane, and one pushed by mistake
 #                     must not publish
 #   a pull request    so it never reports there as a check the Require CI
@@ -21,8 +16,7 @@
 #   a person          there is no workflow_dispatch. Do not add one to try it:
 #                     the sign-in below is refused to anything but a tag
 #
-# The tag is cut by /cut-release, in laugga/ops, on dev or on a release/X.Y.Z
-# line, and never on main. A tag on a commit neither of those holds is refused
+# A tag whose commit is on neither dev nor a release/X.Y.Z branch is refused
 # here before anything is built.
 #
 # It stores no credential. It signs in with Workload Identity Federation, the
@@ -32,8 +26,7 @@
 # provider there accepts a token only from a run on a tag, where the
 # Development project's accepts one only from dev, so the sign-in cannot be
 # tried from a branch or a pull request, and one it refuses is fixed on
-# Google's side, not here. Only an organisation owner can push a tag: the
-# organisation's Protect tags ruleset.
+# Google's side, not here.
 
 name: Deploy production
 
@@ -72,9 +65,9 @@ jobs:
 
     steps:
       # A final tag is a release, and a release that deployed nothing has to
-      # say so where the person who cut it will look. So this fails, where
-      # deploy.yml only warns: a merge into dev can come before a repository
-      # has its project, and a final tag cannot.
+      # show as a failed run. So this fails, where deploy.yml only warns: a
+      # merge into dev can come before a repository has its project, and a
+      # final tag cannot.
       - name: Is the sign-in set?
         run: |
           case "$WORKLOAD_IDENTITY_PROVIDER $SERVICE_ACCOUNT" in
@@ -93,8 +86,8 @@ jobs:
 
       # Twice over what the trigger already says, because a release is the one
       # thing here that cannot be taken back: the tag is X.Y.Z, and its commit
-      # is on dev or on a release/X.Y.Z line. A tag on main, or on a commit no
-      # line holds, is one no release was cut from.
+      # is on dev or on a release/X.Y.Z line. A tag on any other commit is
+      # refused.
       - name: Is this a release?
         run: |
           tag=$GITHUB_REF_NAME

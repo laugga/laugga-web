@@ -163,8 +163,8 @@ Three deploys. Two go to Firebase Hosting in **`laugga-development`**
 (project number `656901280286`), the Laugga Domain's Development project
 (`CONVENTIONS.md` → *Firebase projects*): a pull request gets a preview from
 the agent, and a merge into `dev` is published by a workflow. Neither is
-production. The third is: a final tag `X.Y.Z`, cut with `/cut-release`, is
-deployed to **`laugga-45434`**, which serves laug.ga, by a workflow of its own
+production. The third is: a final tag `X.Y.Z` is deployed to
+**`laugga-45434`**, which serves laug.ga, by a workflow of its own
 (*Production*, below).
 
 | | `make deploy` | `make deploy-development` |
@@ -200,7 +200,7 @@ to it by that name.
 
 **Production is deployed by a final tag, and by nothing else.** Neither
 target deploys it, `deploy.yml` never does, no merge does — into `dev` or into
-`main` — and no agent should (*Production*, below).
+`main` — and it is never deployed by hand (*Production*, below).
 
 ### How the deploy workflow signs in
 
@@ -258,18 +258,7 @@ whose commit is on neither `dev` nor a `release/X.Y.Z` branch, then runs `make
 build` and `make test` on the tagged commit, and `firebase deploy --only
 hosting --project production`.
 
-**The tag is cut with `/cut-release`**, in `laugga/ops`, by an organisation
-owner at their own machine: only an owner can push a tag, by the
-organisation's *Protect tags* ruleset. A website's final goes on the tip of
-`dev`, or of a `release/X.Y.Z` line, and a website has no beta or rc. Right
-after it, `/cut-release` opens the pull request from `release/X.Y.Z` into
-`main`, which a person merges with a merge commit and which publishes nothing.
-No agent cuts a tag.
-
-It is `share/workflows/website-production.yml` in `laugga/ops`, copied, and
-the only lines that differ are its two sign-in lines, both the production
-project's. Everything else in it is `ops`'s, so a change to the rest is made
-there first.
+The two values it signs in with are both the production project's:
 
 | Line | Value |
 |---|---|
@@ -290,12 +279,11 @@ gcloud iam service-accounts add-iam-policy-binding github-deploy@laugga-45434.ia
 ```
 
 **That sign-in cannot be tried before a release.** Only a tag's run is
-accepted, and only an owner can push a tag, so the first final tag cut after a
-change to the workflow is the first place it shows. `firebase-app.sh` reads
-the Development project's side and not this one: a production grant that is
-missing is first reported by that run failing to sign in, and it is fixed on
-Google's side. A tag pushed while the two lines are still placeholders fails
-the run rather than passing with nothing deployed.
+accepted, so the first final tag after a change to the workflow is the first
+place it shows. A production grant that is missing is first reported by that
+run failing to sign in, and it is fixed on Google's side. A tag pushed while
+the two lines are still placeholders fails the run rather than passing with
+nothing deployed.
 
 ## Versioning
 
@@ -311,5 +299,5 @@ version, and so as its preview channel.
 
 The version comes from the tags (`CONVENTIONS.md` → *Version, build number,
 full version*), and **a final tag is a production deploy** (*Deployment* →
-*Production*): it is cut with `/cut-release`, and never by an agent. `make
-version` prints the lane, version, build number and full version.
+*Production*). `make version` prints the lane, version, build number and full
+version.
