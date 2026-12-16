@@ -1,6 +1,4 @@
-// These read dist/, so `make build` runs first — the Makefile makes dist a
-// real target so `make test` builds it if nothing has yet, and CI's
-// `make build && make test` builds exactly once.
+// These read dist/, which `make test-unit` builds first if nothing has yet.
 //
 // What they guard is the built output, which is what a visitor gets: the
 // pages that should be there are there, public/ was copied through, no page
@@ -9,9 +7,9 @@
 import { describe, expect, it, beforeAll } from "vitest"
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
-import { seo } from "../src/data/seo"
+import { seo } from "../../src/data/seo"
 
-const ROOT = new URL("..", import.meta.url).pathname
+const ROOT = new URL("../..", import.meta.url).pathname
 const DIST = join(ROOT, "dist")
 const EXERCISES = join(ROOT, "src/content/exercise")
 
@@ -64,7 +62,9 @@ describe("hosting", () => {
   // reads it before one. Pointed anywhere but where the site is built, it
   // would publish a stale site or none, with every other test here passing.
   it("firebase.json publishes the directory the site is built into", () => {
-    const { hosting } = JSON.parse(readFileSync(join(ROOT, "firebase.json"), "utf8"))
+    const { hosting } = JSON.parse(readFileSync(join(ROOT, "firebase.json"), "utf8")) as {
+      hosting: { public: string }
+    }
     expect(resolve(ROOT, hosting.public)).toBe(resolve(DIST))
   })
 })

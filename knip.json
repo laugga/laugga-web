@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["tests/architecture/*.cjs"],
+  "playwright": {
+    "config": ["tests/ui/playwright.config.ts"],
+    "entry": ["scripts/*.mjs", "tests/ui/**/*.spec.ts"]
+  },
+  "ignore": ["tests/lint/**"],
+  "ignoreDependencies": ["jscpd", "@vitest/coverage-v8"]
+}

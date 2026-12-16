@@ -1,17 +1,15 @@
-# Build output
 dist/
+build/
 .astro/
 
-# Dependencies
 node_modules/
 
-# Firebase CLI
 .firebase/
 firebase-debug.log
 
-# Editors and OS
-.DS_Store
 *.log
 .env
 .env.*
 !.env.example
+
+.DS_Store

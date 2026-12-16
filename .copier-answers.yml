@@ -1,0 +1,10 @@
+# Written by Copier: change it only through `copier update`.
+_commit: 2.0.2
+_src_path: https://github.com/laugga/ops-templates
+display_name: Laugga
+firebase_development_project: laugga-development
+firebase_development_project_number: '656901280286'
+firebase_production_project: laugga-45434
+firebase_production_project_number: '1095622935123'
+kind: web
+slug: laugga-web
