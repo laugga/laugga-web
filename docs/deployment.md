@@ -6,26 +6,27 @@ Three deploys, all to Firebase Hosting:
 flowchart LR
     PR["a pull request's branch"] -- "make deploy-preview, by whoever pushed" --> Preview["a preview channel<br/>in the Development project"]
     Dev["a merge into dev"] -- "deploy-development.yml" --> DevSite["the Development project's site"]
-    Tag["a pushed final tag X.Y.Z"] -- "deploy-production.yml" --> Prod["the production project's site"]
+    Tag["a pushed final tag X.Y.Z"] -- "deploy-production.yml" --> Prod["laug.ga<br/>(the production project)"]
 ```
 
-|          | `make deploy-preview`                                                                     | `deploy-development.yml` (`make deploy-development` by hand)             | `deploy-production.yml`                       |
-| -------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------- |
-| What     | a Hosting preview channel: a complete copy of the site on its own URL, for a pull request | the Development project's own site, serving the latest `dev` | the production site                           |
-| Build    | `make build ENVIRONMENT=development`                                                      | `make build ENVIRONMENT=development`                         | `make build test-unit ENVIRONMENT=production` |
-| URL      | `https://<project id>--<channel>-<hash>.web.app`, printed as `Channel URL`                | `https://<project id>.web.app`                               | the production project's domain               |
-| Lifetime | 30 days after the last deploy                                                             | until the next merge                                         | until the next final tag                      |
+|          | `make deploy-preview`                                                            | `deploy-development.yml` (`make deploy-development` by hand) | `deploy-production.yml`           |
+| -------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| What     | a Hosting preview channel: a complete copy of the site on its own URL, for a pull request | the Development project's own site, serving the latest `dev` | `laug.ga`                         |
+| Build    | development                                                                      | development                                                  | production, then `make test-unit` |
+| URL      | `https://laugga-development--<channel>-<hash>.web.app`, printed as `Channel URL` | `https://laugga-development.web.app`                         | `https://laug.ga`                 |
+| Lifetime | 30 days after the last deploy                                                    | until the next merge                                         | until the next final tag          |
 
-**Nothing deploys until the repository has its projects.** While the
-project id a deploy uses is `REPLACE-ME`, that `make` deploy refuses; while
-`deploy-development.yml`'s two values are, a run warns and deploys nothing; while
-`deploy-production.yml`'s are, a final tag's run fails.
+The Development project is **`laugga-development`** (number `656901280286`),
+the Laugga Domain's; production is **`laugga-45434`** (number `1095622935123`),
+which serves laug.ga, a named exception to the Domain's project naming
+(OPS-72). Neither `firebase.json` nor the `make` deploys name a Hosting site, so
+each deploys to the default site of its project.
 
 ## A preview per pull request
 
 - **One channel per task.** `make deploy-preview` names the channel from the task id in
   the branch: the full version without its `+<sha>`, lowercased, so
-  `LM-611+a1b2c3d` deploys to `lm-611`. A later push replaces the build behind
+  `LAU-12+a1b2c3d` deploys to `lau-12`. A later push replaces the build behind
   the same link.
 - **It refuses before building**: on a dirty tree or unpushed commits, through
   `check-deployable`, a prerequisite of all three deploys; while the Development project's
@@ -64,6 +65,18 @@ Development project, and again in the production one:
 **Every repository that deploys to a project shares its account.** So the first may
 be there already, from another repository, and the other two still missing: the
 deploy then fails to sign in.
+
+Both projects have all three for this repository: the Deploy of `dev` on 1
+December 2026 and the Deploy production of `0.2.0` on 22 October 2026 signed in
+with the two values each workflow names today. Its bindings are:
+
+```sh
+gcloud iam service-accounts add-iam-policy-binding github-deploy@laugga-development.iam.gserviceaccount.com --project laugga-development --role roles/iam.workloadIdentityUser --member "principalSet://iam.googleapis.com/projects/656901280286/locations/global/workloadIdentityPools/github/attribute.repository/laugga/laugga-web"
+gcloud iam service-accounts add-iam-policy-binding github-deploy@laugga-45434.iam.gserviceaccount.com --project laugga-45434 --role roles/iam.workloadIdentityUser --member "principalSet://iam.googleapis.com/projects/1095622935123/locations/global/workloadIdentityPools/github/attribute.repository/laugga/laugga-web"
+```
+
+`ops firebase-app plan <checkout> laugga-web`, in `laugga/ops`, reads both
+ends, and prints the commands that make what is missing.
 
 ## Where the Firebase ids are
 
