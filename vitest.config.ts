@@ -1,8 +1,15 @@
+// From laugga/ops-templates: change it there.
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.ts"],
     environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      reporter: ["json-summary", "text"],
+      reportsDirectory: "build/coverage",
+    },
   },
 })

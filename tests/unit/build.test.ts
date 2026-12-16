@@ -1,6 +1,4 @@
-// These read dist/, so `make build` runs first — the Makefile makes dist a
-// real target so `make test` builds it if nothing has yet, and CI's
-// `make build && make test` builds exactly once.
+// These read dist/, which `make test-unit` builds first if nothing has yet.
 //
 // What they guard is the built output, which is what a visitor gets: the
 // pages that should be there are there, public/ was copied through, no page
@@ -9,9 +7,9 @@
 import { describe, expect, it, beforeAll } from "vitest"
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
-import { seo } from "../src/data/seo"
+import { seo } from "../../src/data/seo"
 
-const ROOT = new URL("..", import.meta.url).pathname
+const ROOT = new URL("../..", import.meta.url).pathname
 const DIST = join(ROOT, "dist")
 const EXERCISES = join(ROOT, "src/content/exercise")
 
@@ -64,16 +62,16 @@ describe("hosting", () => {
   // reads it before one. Pointed anywhere but where the site is built, it
   // would publish a stale site or none, with every other test here passing.
   it("firebase.json publishes the directory the site is built into", () => {
-    const { hosting } = JSON.parse(readFileSync(join(ROOT, "firebase.json"), "utf8"))
+    const { hosting } = JSON.parse(readFileSync(join(ROOT, "firebase.json"), "utf8")) as {
+      hosting: { public: string }
+    }
     expect(resolve(ROOT, hosting.public)).toBe(resolve(DIST))
   })
 })
 
 describe("links", () => {
   const internal = (html: string) =>
-    [...html.matchAll(/href="(\/[^"#]*)"/g)]
-      .map((m) => m[1])
-      .filter((href) => !href.startsWith("//"))
+    [...html.matchAll(/href="(\/[^"#]*)"/g)].map((m) => m[1]).filter((href) => !href.startsWith("//"))
 
   it("no page links to a route that was not built", () => {
     const dead: string[] = []
@@ -83,9 +81,7 @@ describe("links", () => {
         checked++
         const asPage = pageFor(href)
         const asFile = join(DIST, href)
-        const ok =
-          existsSync(asPage) ||
-          (existsSync(asFile) && statSync(asFile).isFile())
+        const ok = existsSync(asPage) || (existsSync(asFile) && statSync(asFile).isFile())
         if (!ok) dead.push(`${relative(DIST, file)} -> ${href}`)
       }
     }
@@ -122,8 +118,7 @@ describe("exercises", () => {
     .filter((slug) => existsSync(join(EXERCISES, slug, "index.md")))
     .map(exercise)
     .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!))
-  const items = () =>
-    readFileSync(join(DIST, "index.html"), "utf8").split('<div class="item"').slice(1)
+  const items = () => readFileSync(join(DIST, "index.html"), "utf8").split('<div class="item"').slice(1)
 
   it("the home page has one item per exercise", () => {
     expect(exercises.length).toBeGreaterThan(0)
@@ -132,51 +127,41 @@ describe("exercises", () => {
 
   // Each item is a video when the exercise has one, its image otherwise, and
   // they come newest first.
-  it.each(exercises.map((e, i) => ({ ...e, i })))(
-    "item $i is $slug",
-    ({ i, alt, videoUrl }) => {
-      const item = items()[i]
-      if (videoUrl) {
-        const src = decode(item.match(/<iframe[^>]* src="([^"]+)"/)?.[1] ?? "")
-        const url = new URL(src)
-        expect(url.origin + url.pathname).toBe(new URL(videoUrl).origin + new URL(videoUrl).pathname)
-        expect(url.searchParams.get("h")).toBe(new URL(videoUrl).searchParams.get("h"))
-        expect(url.search).toContain("muted=1&loop=1&autoplay=1&autopause=1&background=0")
-      } else {
-        expect(item).not.toContain("<iframe")
-        expect(decode(item.match(/<img[^>]* alt="([^"]*)"/)?.[1] ?? "")).toBe(alt)
-      }
-    },
-  )
+  it.each(exercises.map((e, i) => ({ ...e, i })))("item $i is $slug", ({ i, alt, videoUrl }) => {
+    const item = items()[i]
+    if (videoUrl) {
+      const src = decode(item.match(/<iframe[^>]* src="([^"]+)"/)?.[1] ?? "")
+      const url = new URL(src)
+      expect(url.origin + url.pathname).toBe(new URL(videoUrl).origin + new URL(videoUrl).pathname)
+      expect(url.searchParams.get("h")).toBe(new URL(videoUrl).searchParams.get("h"))
+      expect(url.search).toContain("muted=1&loop=1&autoplay=1&autopause=1&background=0")
+    } else {
+      expect(item).not.toContain("<iframe")
+      expect(decode(item.match(/<img[^>]* alt="([^"]*)"/)?.[1] ?? "")).toBe(alt)
+    }
+  })
 })
 
 describe("head", () => {
   const meta = (html: string, attribute: string, name: string) =>
-    decode(
-      html.match(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`))?.[1] ?? "",
-    )
+    decode(html.match(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`))?.[1] ?? "")
 
   // Listed before beforeAll runs, so an unbuilt dist/ lists nothing here and
   // fails there, with the message that says what to do.
   const pages = existsSync(DIST) ? htmlFiles(DIST).map((file) => relative(DIST, file)) : []
 
-  it.each(pages)(
-    "%s says what the site is",
-    (page) => {
-      const html = readFileSync(join(DIST, page), "utf8")
-      expect(decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "")).toBe(
-        `${seo.siteName} – ${seo.title}`,
-      )
-      expect(meta(html, "name", "description")).toBe(seo.description)
-      expect(meta(html, "name", "keywords")).toBe(seo.keywords)
-      expect(meta(html, "property", "og:title")).toBe(seo.title)
-      expect(meta(html, "property", "og:description")).toBe(seo.description)
-      expect(meta(html, "name", "twitter:card")).toBe("summary_large_image")
-      expect(meta(html, "name", "twitter:title")).toBe(seo.title)
-      expect(meta(html, "name", "twitter:description")).toBe(seo.description)
-      expect(html).toContain('<link rel="icon" href="/laugga-icon.png" type="image/png">')
-    },
-  )
+  it.each(pages)("%s says what the site is", (page) => {
+    const html = readFileSync(join(DIST, page), "utf8")
+    expect(decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "")).toBe(`${seo.siteName} – ${seo.title}`)
+    expect(meta(html, "name", "description")).toBe(seo.description)
+    expect(meta(html, "name", "keywords")).toBe(seo.keywords)
+    expect(meta(html, "property", "og:title")).toBe(seo.title)
+    expect(meta(html, "property", "og:description")).toBe(seo.description)
+    expect(meta(html, "name", "twitter:card")).toBe("summary_large_image")
+    expect(meta(html, "name", "twitter:title")).toBe(seo.title)
+    expect(meta(html, "name", "twitter:description")).toBe(seo.description)
+    expect(html).toContain('<link rel="icon" href="/laugga-icon.png" type="image/png">')
+  })
 })
 
 describe("payload", () => {

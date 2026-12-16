@@ -1,0 +1,14 @@
+dist/
+.astro/
+build/
+public/
+package-lock.json
+eslint-suppressions.json
+*.md
+.jscpd-baseline.json
+.copier-answers.yml
+scripts/baselines.mjs
+scripts/coverage.mjs
+scripts/docs.mjs
+scripts/page-weight.mjs
+scripts/test-summary.mjs

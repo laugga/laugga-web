@@ -1,0 +1,78 @@
+# From laugga/ops-templates: change it there.
+name: Deploy development
+
+on:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy dev to the Development project
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      WORKLOAD_IDENTITY_PROVIDER: projects/656901280286/locations/global/workloadIdentityPools/github/providers/github
+      SERVICE_ACCOUNT: github-deploy@laugga-development.iam.gserviceaccount.com
+
+    steps:
+      - name: Is the sign-in set?
+        id: sign-in
+        run: |
+          case "$WORKLOAD_IDENTITY_PROVIDER $SERVICE_ACCOUNT" in
+            *REPLACE-ME*)
+              echo "::warning title=dev was not deployed::WORKLOAD_IDENTITY_PROVIDER and SERVICE_ACCOUNT, in .github/workflows/deploy-development.yml, are still the placeholder, so this run has no project to sign in to. docs/deployment.md says what they are."
+              ;;
+            *)
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - uses: actions/checkout@v7
+        if: steps.sign-in.outputs.ready == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        if: steps.sign-in.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The version the other deploy workflow pins too.
+      - name: Install firebase-tools
+        if: steps.sign-in.outputs.ready == 'true'
+        run: |
+          npm install --global firebase-tools@15.32.1
+          firebase --version
+
+      - name: make build
+        if: steps.sign-in.outputs.ready == 'true'
+        run: make build ENVIRONMENT=development
+
+      # After the build, so only the deploy has a credential, and after checkout,
+      # which would empty the workspace of it.
+      - uses: google-github-actions/auth@v3
+        if: steps.sign-in.outputs.ready == 'true'
+        with:
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+
+      - name: make deploy-development
+        if: steps.sign-in.outputs.ready == 'true'
+        env:
+          # Empty, so the firebase CLI cannot see a login the machine has.
+          XDG_CONFIG_HOME: ${{ runner.temp }}/firebase
+        run: make deploy-development
+
+      - name: Logs
+        if: failure() && steps.sign-in.outputs.ready == 'true'
+        run: make logs
