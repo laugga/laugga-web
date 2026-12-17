@@ -1,4 +1,4 @@
-# laugga-web
+# Laugga
 
 The Practice website, [laug.ga](https://laug.ga): a grid of exercises — design
 and interaction studies, each an image or a short video.
